@@ -23,7 +23,7 @@ def init(
     max_backups: int = 5,
     override: bool = False,
 ) -> dict[str, Any]:
-    """Create a child project or initialize here. Override resets history and tracking."""
+    """Use name for a child folder or here for the current directory. Override resets history and tracking."""
     return Project.init(root, name, here, description, max_backups, override)
 
 

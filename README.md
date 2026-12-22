@@ -52,8 +52,8 @@ Run commands in the project root. Modever never searches parent directories.
 
 | Command | Behavior |
 | --- | --- |
-| `init NAME` | Create a child folder. Use `init --here` or `init --current` to initialize the current folder. A supplied name then sets its display name. |
-| `init NAME --override` | Reset tracking and settings, sending previous backups and stable to the OS Trash. Working files remain in place. |
+| `init FOLDER` | Create a child folder. Use `init --here` or `init --current` to initialize the current folder. Omit FOLDER in that case. |
+| `init FOLDER --override` | Reset tracking and settings, sending previous backups and stable to the OS Trash. Working files remain in place. |
 | `edit -d TEXT --max-backups N` | Change either or both settings. Both options also work with init. Use `-d ""` to clear the description. The limit defaults to 5 and must be positive. Reducing it immediately removes the oldest excess copies. |
 | `track PATH...` | Track existing relative files or directories. A parent directory includes all non-ignored descendants and replaces individual child entries. |
 | `untrack PATH...` | Remove explicit entries from the manifest. Files remain on disk. |
@@ -89,7 +89,7 @@ gallery/
   modever.trash/
 ```
 
-The Pydantic manifest stores name, description, max_backups, artifacts (an array of relative path strings), ignored (an array of relative path strings), backups and stable. Each backup records its index, name and tracked paths. Snapshot data stays on the same filesystem as the project.
+The Pydantic manifest stores description, max_backups, artifacts (an array of relative path strings), ignored (an array of relative path strings), backups and stable. Each backup records its index, name and tracked paths. Snapshot data stays on the same filesystem as the project.
 
 ## MCP
 

@@ -22,8 +22,7 @@ err = Console(stderr=True)
 
 def show_status(data):
     m = data["manifest"]
-    header = Text(m["name"], style="bold cyan")
-    header.append("\n" + data["project"], style="dim")
+    header = Text(data["project"], style="bold cyan")
     if m["description"]:
         header.append("\n" + m["description"], style="default")
     out.print(Panel(header, title="Modever", border_style="cyan", title_align="left"))
@@ -95,7 +94,7 @@ def run(command, title, **params):
 
 @app.command()
 def init(
-    name: Annotated[str | None, typer.Argument()] = None,
+    folder: Annotated[str | None, typer.Argument()] = None,
     here: Annotated[
         bool,
         typer.Option("--here", "--current", help="Initialize the current directory."),
@@ -106,11 +105,11 @@ def init(
         bool, typer.Option("--override", help="Reset existing tracking and history.")
     ] = False,
 ):
-    """Create a project in NAME or initialize the current directory."""
+    """Create a project in FOLDER or initialize the current directory."""
     run(
         "init",
         "Project initialized",
-        name=name,
+        name=folder,
         here=here,
         description=description,
         max_backups=max_backups,

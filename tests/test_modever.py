@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -30,6 +31,7 @@ def test_cli(tmp_path, monkeypatch):
 
     assert "--mcp" not in run("--help")
     run("--mcp", "status", code=2)
+    assert "Cannot specify a folder" in run("init", "demo", "--here", code=1)
     run("init", "demo", "-d", "My work")
     monkeypatch.chdir("demo")
     assert "My work" in run("status")
@@ -218,9 +220,16 @@ def test_ignore_sweep_and_end(project):
     assert project.status()["extras"] == [".git", "data"]
 
 
-def test_ignore_explicit_tracking_and_old_manifest(project):
-    import json
+def test_manifest_rejects_project_name(project):
+    manifest = json.loads(project.file.read_text())
+    assert "name" not in manifest
+    manifest["name"] = "Legacy"
+    project.file.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="extra_forbidden"):
+        project.load()
 
+
+def test_ignore_explicit_tracking_and_old_manifest(project):
     manifest = json.loads(project.file.read_text())
     manifest.pop("ignored")
     project.file.write_text(json.dumps(manifest))
@@ -230,7 +239,9 @@ def test_ignore_explicit_tracking_and_old_manifest(project):
     project.track(["src/a"])
     project.backup("original")
     project.ignore(["src", "src"])
-    assert json.loads(project.file.read_text())["ignored"] == ["src"]
+    saved = json.loads(project.file.read_text())
+    assert "name" not in saved
+    assert saved["ignored"] == ["src"]
     assert project.load().artifacts == []
     file.write_text("new")
     project.rollback()

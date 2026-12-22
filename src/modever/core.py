@@ -69,7 +69,6 @@ class Backup(Snapshot):
 
 
 class Manifest(Snapshot):
-    name: Name
     description: str = ""
     max_backups: int = Field(default=5, ge=1)
     ignored: list[Artifact] = Field(default_factory=list)
@@ -208,11 +207,12 @@ class Project:
         max_backups=5,
         override=False,
     ):
+        if here and name is not None:
+            raise ValueError("Cannot specify a folder with --here.")
         if not here and not name:
-            raise ValueError("Provide a project name or use --here.")
+            raise ValueError("Provide a folder name or use --here.")
         folder = root if here else checked(root, component(name))
         m = Manifest(
-            name=name or folder.name,
             description=description,
             max_backups=max_backups,
             artifacts=[],
