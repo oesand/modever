@@ -1,0 +1,26 @@
+[project]
+name = "modever"
+version = "0.1.0"
+description = "Track local artifacts, take snapshots and publish a stable copy."
+requires-python = ">=3.11,<4"
+readme = "README.md"
+dependencies = [
+  "pydantic>=2.11,<3",
+  "typer>=0.16,<1",
+  "rich>=13,<16",
+  "mcp>=1.12,<2",
+  "send2trash>=1.8,<3",
+  "filelock>=3.16,<4",
+]
+
+[project.scripts]
+modever = "modever.cli:app"
+modever-mcp = "modever.server:main"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+ruff = "^0.12"
+
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"
