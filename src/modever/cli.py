@@ -13,7 +13,7 @@ from .core import Project
 
 app = typer.Typer(
     no_args_is_help=True,
-    help="Track artifacts, save backups and publish a stable copy.",
+    help="Track artifacts and manage work sessions with local backups.",
     pretty_exceptions_enable=False,
 )
 out = Console(markup=False, highlight=False)
@@ -32,6 +32,7 @@ def show_status(data):
     def row(label, values, color="default"):
         table.add_row(label, Text("\n".join(values) or "—", style=color))
 
+    row("Session", ["Active" if data["active"] else "Inactive"])
     row("Tracked", [p for p in m["artifacts"] if p not in data["missing"]], "green")
     if data["missing"]:
         row("Missing", data["missing"], "red")
@@ -156,6 +157,12 @@ def consider(paths: list[str]):
 
 
 @app.command()
+def begin():
+    """Start a session by copying tracked artifacts to stable."""
+    run("begin", "Session started")
+
+
+@app.command()
 def backup(name: str):
     """Save a named copy of tracked artifacts."""
     run("backup", "Backup saved", name=name)
@@ -189,8 +196,8 @@ def sweep():
 
 @app.command()
 def end():
-    """Publish stable, delete backups and send modever.trash to OS Trash."""
-    run("end", "Stable copy saved")
+    """End the session, delete stable and backups and send modever.trash to OS Trash."""
+    run("end", "Session ended")
 
 
 @app.command()

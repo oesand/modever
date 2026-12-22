@@ -15,8 +15,10 @@ def test_standalone_launcher(tmp_path):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 tools = await session.list_tools()
-                assert {"ignore", "consider"} <= {tool.name for tool in tools.tools}
-                assert len(tools.tools) == 11
+                assert {"ignore", "consider", "begin"} <= {
+                    tool.name for tool in tools.tools
+                }
+                assert len(tools.tools) == 12
                 result = await session.call_tool("init", {"here": True})
                 assert not result.isError
                 for command in ("ignore", "consider"):
@@ -26,5 +28,15 @@ def test_standalone_launcher(tmp_path):
                         ["cache"] if command == "ignore" else []
                     )
                 assert (tmp_path / ".modever/manifest.json").is_file()
+                (tmp_path / "scene").write_text("initial")
+                result = await session.call_tool("track", {"paths": ["scene"]})
+                assert not result.isError
+                stable = tmp_path / ".modever/stable"
+                result = await session.call_tool("begin", {})
+                assert not result.isError
+                assert (stable / "scene").read_text() == "initial"
+                result = await session.call_tool("end", {})
+                assert not result.isError
+                assert not stable.exists()
 
     asyncio.run(check())

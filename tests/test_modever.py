@@ -38,6 +38,10 @@ def test_cli(tmp_path, monkeypatch):
     assert "Error" in run("track", "absent", code=1)
     Path("hero").write_text("v1")
     run("track", "hero")
+    assert "Inactive" in run("status")
+    assert "modever begin" in run("backup", "initial", code=1)
+    run("begin")
+    assert "Active" in run("status")
     assert "1. initial" in run("backup", "initial")
     assert "1. initial" in run("status")
     assert "Error" in run("track", "missing", code=1)
@@ -51,6 +55,7 @@ def test_history(project):
     file = Path("file")
     file.touch()
     project.track(["file"])
+    project.begin()
     for i in range(7):
         file.write_text(str(i))
         project.backup(str(i))
@@ -87,6 +92,7 @@ def test_sweep_end_and_stable(project, monkeypatch, tmp_path):
     Path(".hidden").touch()
     Path("empty").mkdir()
     project.track(["art/src/a", "art/src", "art/keep"])
+    project.begin()
     project.backup("draft")
     with pytest.raises(ValueError, match="sweep"):
         project.end()
@@ -100,6 +106,10 @@ def test_sweep_end_and_stable(project, monkeypatch, tmp_path):
     assert sent == [str(project.trash)]
     assert not project.backups.exists()
     assert project.load().backups == []
+    assert not project.stable.exists()
+    assert project.load().stable is None
+    assert Path("art/src/a").read_text() == "final"
+    project.begin()
     assert (project.stable / "art/src/a").read_text() == "final"
     shutil.rmtree("art")
     project.rollback()
@@ -112,6 +122,9 @@ def test_sweep_end_and_stable(project, monkeypatch, tmp_path):
 
 
 def test_sweep_conflict(project):
+    Path("tracked").touch()
+    project.track(["tracked"])
+    project.begin()
     Path("z").write_text("one")
     project.sweep()
     Path("z").write_text("two")
@@ -136,6 +149,7 @@ def test_invalid_paths(project, path):
 def test_failed_backup_preserves_history(project):
     Path("a").touch()
     project.track(["a"])
+    project.begin()
     project.backup("one")
     Path("a").unlink()
     with pytest.raises(ValueError):
@@ -147,6 +161,7 @@ def test_failed_backup_preserves_history(project):
 def test_override(project, monkeypatch):
     Path("a").touch()
     project.track(["a"])
+    project.begin()
     project.backup("one")
     monkeypatch.setattr("modever.core.send2trash", shutil.rmtree)
     with pytest.raises(ValueError):
@@ -163,6 +178,7 @@ def test_sweep_uses_disk_spelling(project):
     file.touch()
     alias = Path("artwork/DEMO")
     project.track([str(alias if alias.exists() else file)])
+    project.begin()
     assert project.load().artifacts == ["Artwork/demo"]
     assert project.sweep()["moved"] == []
     assert file.exists()
@@ -175,6 +191,7 @@ def test_ignore_nested_and_rollback(project):
     image = Path("art/image")
     image.write_text("original")
     project.track(["art"])
+    project.begin()
     project.backup("before")
     project.ignore(["art/cache"])
     secret.write_text("private")
@@ -189,6 +206,7 @@ def test_ignore_nested_and_rollback(project):
     project.backup("after")
     assert not (project.backups / "2. after/art/cache").exists()
     project.end()
+    project.begin()
     assert not (project.stable / "art/cache").exists()
     project.rollback()
     assert secret.read_text() == "private"
@@ -206,6 +224,7 @@ def test_ignore_sweep_and_end(project):
     Path(".git").mkdir()
     project.ignore(["data/local", ".git"])
     project.track(["tracked"])
+    project.begin()
     assert project.status()["extras"] == ["data/local-other"]
     assert project.sweep()["moved"] == ["data/local-other"]
     assert Path("data/local/file").exists()
@@ -237,6 +256,7 @@ def test_ignore_explicit_tracking_and_old_manifest(project):
     file = Path("src/a")
     file.write_text("old")
     project.track(["src/a"])
+    project.begin()
     project.backup("original")
     project.ignore(["src", "src"])
     saved = json.loads(project.file.read_text())
@@ -270,6 +290,9 @@ def test_ignore_cli(project):
 
 
 def test_ignore_before_creation_respects_filesystem_case(project):
+    Path("tracked").touch()
+    project.track(["tracked"])
+    project.begin()
     project.ignore(["cache/temp"])
     Path("Cache/Temp").mkdir(parents=True)
     if Path("cache/temp").exists():
@@ -279,3 +302,61 @@ def test_ignore_before_creation_respects_filesystem_case(project):
         project.consider(["Cache/Temp"])
     else:
         assert project.status()["extras"] == ["Cache"]
+
+
+@pytest.mark.parametrize("command", ["backup", "rollback", "sweep", "end"])
+def test_requires_begin(project, command):
+    Path("file").touch()
+    project.track(["file"])
+    args = ("draft",) if command == "backup" else ()
+    action = getattr(project, command)
+    with pytest.raises(ValueError, match="modever begin"):
+        action(*args)
+    project.begin()
+    project.end()
+    with pytest.raises(ValueError, match="modever begin"):
+        action(*args)
+
+
+def test_session_snapshot(project):
+    with pytest.raises(ValueError, match="Track"):
+        project.begin()
+    file = Path("file")
+    file.write_text("start")
+    project.track(["file"])
+    file.unlink()
+    with pytest.raises(ValueError, match="Missing"):
+        project.begin()
+    assert not project.status()["active"]
+    assert not project.stable.exists()
+    file.write_text("start")
+    project.begin()
+    file.write_text("changed")
+    with pytest.raises(ValueError, match="already active"):
+        project.begin()
+    file.unlink()
+    with pytest.raises(ValueError, match="Missing"):
+        project.end()
+    assert project.status()["active"]
+    project.rollback()
+    assert file.read_text() == "start"
+
+
+def test_session_save_failure(project, monkeypatch):
+    def fail(manifest):
+        raise OSError("Save failed")
+
+    Path("file").touch()
+    project.track(["file"])
+    with monkeypatch.context() as patch:
+        patch.setattr(project, "save", fail)
+        with pytest.raises(OSError):
+            project.begin()
+    project.begin()
+    project.backup("draft")
+    monkeypatch.setattr(project, "save", fail)
+    with pytest.raises(OSError):
+        project.end()
+    assert project.status()["active"]
+    assert (project.stable / "file").exists()
+    assert (project.backups / "1. draft/file").exists()

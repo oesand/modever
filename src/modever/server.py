@@ -62,6 +62,12 @@ def consider(paths: list[str], folder: str | None = None) -> dict[str, Any]:
 
 
 @server.tool()
+def begin(folder: str | None = None) -> dict[str, Any]:
+    """Copy tracked artifacts to stable before backup, rollback, sweep or end."""
+    return project(folder).begin()
+
+
+@server.tool()
 def backup(name: str, folder: str | None = None) -> dict[str, Any]:
     """Snapshot tracked artifacts and prune old backups."""
     return project(folder).backup(name)
@@ -81,7 +87,7 @@ def sweep(folder: str | None = None) -> dict[str, Any]:
 
 @server.tool()
 def end(folder: str | None = None) -> dict[str, Any]:
-    """Replace stable, delete backups and send modever.trash to OS Trash."""
+    """End the session, delete stable and backups and send modever.trash to OS Trash."""
     return project(folder).end()
 
 

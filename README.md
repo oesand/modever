@@ -2,7 +2,7 @@
 
 Modever saves named, local snapshots of work in progress. It's designed for 3D projects where Git is impractical for keeping intermediate versions of large binary files, from character models and animation scenes to architectural visualizations.
 
-Before changing a rig or reworking materials, save a scene together with its textures and linked assets. You can restore them together, leave render caches out of backups, and keep a stable copy once you've checked the result.
+Before changing a rig or reworking materials, save a scene together with its textures and linked assets. You can restore them together, leave render caches out of backups, and return to the start of a session if needed.
 
 ## Install the CLI with pipx
 
@@ -36,6 +36,7 @@ mkdir images
 echo "Cover" > images/title.txt
 echo "Working notes" > notes.txt
 modever track images
+modever begin
 modever backup "First draft"
 echo "Winter" > images/title.txt
 modever backup "New title"
@@ -48,7 +49,7 @@ modever end
 
 ## Commands
 
-Run commands in the project root. Modever never searches parent directories.
+Run commands in the project root. Modever never searches parent directories. Start a session with `begin` before using `backup`, `rollback`, `sweep` or `end`. Settings, tracking and ignore rules can be changed at any time.
 
 | Command | Behavior |
 | --- | --- |
@@ -59,15 +60,16 @@ Run commands in the project root. Modever never searches parent directories.
 | `untrack PATH...` | Remove explicit entries from the manifest. Files remain on disk. |
 | `ignore PATH...` | Exclude relative paths and their descendants, removing matching explicit tracking entries without deleting files. |
 | `consider PATH...` | Remove explicit ignore rules. Entries under a tracked directory are included again. Other paths can be tracked manually. |
+| `begin` | Start a session by copying tracked files and directories from the project root to `.modever/stable/`. A second session cannot start until the current one ends. |
 | `backup NAME` | Copy the current tracked paths into a numbered folder and record the list in the manifest. |
 | `rollback [--steps N]` | Restore the latest snapshot at 0, the previous one at 1, and so on. Restore its tracking list and discard newer backups. With no backups, the default restores stable. |
-| `status` | Show settings, tracked and missing paths, backups, stable contents, untracked entries and local trash state. |
+| `status` | Show session state, settings, tracked and missing paths, backups, stable contents, untracked entries and local trash state. |
 | `sweep` | Move untracked entries to modever.trash, preserving relative paths. Existing destinations block the move. |
-| `end` | Require a clean project, replace stable with tracked contents, delete backup history and send modever.trash to the OS Trash. |
+| `end` | Require a clean project, send modever.trash to the OS Trash and delete stable and all backups. Current files stay in the project root for the next session. |
 
-**Review status before sweeping.** Hidden entries such as `.git` and `.venv` are included unless ignored. Only the root-level `.modever` and `modever.trash` are reserved. Move anything you need out of local trash before running `end`. If the OS Trash is unavailable, the command reports the error and leaves local trash in place. Stable and history may already have changed.
+**Review status before sweeping.** Hidden entries such as `.git` and `.venv` are included unless ignored. Only the root-level `.modever` and `modever.trash` are reserved. Move anything you need out of local trash before running `end`. If the OS Trash is unavailable, the command reports the error and leaves local trash in place. The session stays active.
 
-Rollback overwrites matching files and preserves other files. Any additional files inside a tracked directory are still covered by that directory. Backups and stable publication require at least one tracked path. Modever rejects symbolic links in tracked content and paths outside the project.
+Rollback overwrites matching files and preserves other files. Any additional files inside a tracked directory are still covered by that directory. `begin`, `backup` and `end` require at least one tracked path. Modever rejects symbolic links in tracked content and paths outside the project.
 
 ## Ignore rules
 
@@ -106,7 +108,7 @@ Run `modever-mcp` to start the stdio server. For an external host, use the execu
 }
 ```
 
-The eleven tool names match the CLI commands. Use `init` with `{"here": true}` for the launch directory or `{"name": "gallery"}` for a child. Other tools accept an optional `folder` argument selecting a direct child, for example `{"folder": "gallery", "paths": ["images"]}` for `track`. Only connect trusted hosts because the tools can overwrite files and delete history.
+The tool names match the CLI commands. Use `init` with `{"here": true}` for the launch directory or `{"name": "gallery"}` for a child. Other tools accept an optional `folder` argument selecting a direct child, for example `{"folder": "gallery", "paths": ["images"]}` for `track`. Only connect trusted hosts because the tools can overwrite files and delete history.
 
 ## Development
 

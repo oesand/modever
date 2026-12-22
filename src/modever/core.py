@@ -273,6 +273,7 @@ class Project:
             return {
                 "project": str(self.root),
                 "manifest": m.model_dump(),
+                "active": m.stable is not None,
                 "missing": [
                     p for p in m.artifacts if not checked(self.root, p).exists()
                 ],
@@ -359,9 +360,37 @@ class Project:
             self.save(m)
             return {"artifacts": m.artifacts}
 
-    def backup(self, name):
+    def begin(self):
         with self.locked(), TemporaryDirectory(dir=self.meta) as temp:
             m = self.load()
+            if m.stable is not None:
+                raise ValueError("Session already active. Run 'modever end' first.")
+            if self.stable.exists() or self.backups.exists():
+                raise ValueError("Unexpected snapshot directories in .modever.")
+            if not m.artifacts:
+                raise ValueError("Track at least one artifact first.")
+            stage = Path(temp) / "stable"
+            m.stable = Snapshot(artifacts=m.artifacts)
+            copy_snapshot(self.root, stage, m.stable, IgnoreRules(self.root, m.ignored))
+            stage.rename(self.stable)
+            try:
+                self.save(m)
+            except Exception:
+                self.stable.rename(stage)
+                raise
+            return {"stable": m.artifacts}
+
+    def _load_session(self):
+        m = self.load()
+        if m.stable is None:
+            raise ValueError("No active session. Run 'modever begin' first.")
+        if not self.stable.is_dir():
+            raise ValueError(f"Missing stable snapshot: {self.stable}")
+        return m
+
+    def backup(self, name):
+        with self.locked(), TemporaryDirectory(dir=self.meta) as temp:
+            m = self._load_session()
             if not m.artifacts:
                 raise ValueError("Track at least one artifact first.")
             b = Backup(
@@ -382,13 +411,11 @@ class Project:
 
     def rollback(self, steps=0):
         with self.locked(), TemporaryDirectory(dir=self.meta) as temp:
-            m = self.load()
+            m = self._load_session()
             if steps < 0 or steps >= max(1, len(m.backups)):
                 raise ValueError("Requested backup is outside the available history.")
             keep = m.backups[: len(m.backups) - steps]
             snap = keep[-1] if keep else m.stable
-            if snap is None:
-                raise ValueError("No backups or stable copy available.")
             src = (
                 self.backups / snap.folder if isinstance(snap, Backup) else self.stable
             )
@@ -419,7 +446,7 @@ class Project:
 
     def sweep(self):
         with self.locked():
-            extras = self.extras(self.load())
+            extras = self.extras(self._load_session())
             moves = []
             for item in extras:
                 dest = self.trash / item
@@ -440,7 +467,7 @@ class Project:
 
     def end(self):
         with self.locked(), TemporaryDirectory(dir=self.meta) as temp:
-            m = self.load()
+            m = self._load_session()
             extras = self.extras(m)
             if extras:
                 raise ValueError(
@@ -448,25 +475,22 @@ class Project:
                 )
             if not m.artifacts:
                 raise ValueError("Track at least one artifact first.")
-            stage = Path(temp) / "stable"
-            copy_snapshot(self.root, stage, m, IgnoreRules(self.root, m.ignored))
-            old = Path(temp) / "previous"
-            if self.stable.exists():
-                self.stable.rename(old)
-            try:
-                stage.rename(self.stable)
-                m.stable = Snapshot(artifacts=m.artifacts)
-                removed = [b.folder for b in m.backups]
-                m.backups = []
-                self.save(m)
-            except Exception:
-                if self.stable.exists():
-                    self.stable.rename(stage)
-                if old.exists():
-                    old.rename(self.stable)
-                raise
-            if self.backups.exists():
-                shutil.rmtree(self.backups)
+            rules = IgnoreRules(self.root, m.ignored)
+            for item in m.artifacts:
+                visit(checked(self.root, item), rules, self.root)
             if self.trash.exists():
                 send2trash(str(self.trash))
-            return {"stable": m.artifacts, "removed": removed}
+            removed = [b.folder for b in m.backups]
+            m.stable = None
+            m.backups = []
+            moved = []
+            try:
+                for path in (self.stable, self.backups):
+                    if path.exists():
+                        moved.append((path.rename(Path(temp) / path.name), path))
+                self.save(m)
+            except Exception:
+                for staged, path in reversed(moved):
+                    staged.rename(path)
+                raise
+            return {"removed": removed}
