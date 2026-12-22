@@ -1,7 +1,7 @@
 [project]
 name = "modever"
 version = "0.1.0"
-description = "Track local artifacts, take snapshots and publish a stable copy."
+description = "Save and restore local snapshots of 3D scenes, models and assets when Git is impractical for intermediate versions."
 requires-python = ">=3.11,<4"
 readme = "README.md"
 dependencies = [

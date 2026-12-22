@@ -1,8 +1,21 @@
 # Modever
 
-Modever tracks files and directories in a local project. Save named backups while working, test the project without untracked files, then publish a stable copy. The terminal client and MCP tools use the same manifest and filesystem operations.
+Modever saves named, local snapshots of work in progress. It's designed for 3D projects where Git is impractical for keeping intermediate versions of large binary files, from character models and animation scenes to architectural visualizations.
 
-## Install
+Before changing a rig or reworking materials, save a scene together with its textures and linked assets. You can restore them together, leave render caches out of backups, and keep a stable copy once you've checked the result.
+
+## Install the CLI with pipx
+
+With Python 3.11 or newer, Git and [pipx](https://pipx.pypa.io/) installed, run the following from any directory.
+
+```sh
+pipx install git+https://github.com/oesand/modever.git
+modever --help
+```
+
+This installs both `modever` and `modever-mcp` in an isolated environment. If your shell can't find the commands, run `pipx ensurepath` and open a new terminal.
+
+## Install from source with Poetry
 
 Use Python 3.11 or newer and Poetry 2. Run these commands in the source directory.
 
@@ -80,13 +93,13 @@ The Pydantic manifest stores name, description, max_backups, artifacts (an array
 
 ## MCP
 
-After `poetry install`, run `poetry run modever-mcp` to start the stdio server. For an external host, use the executable in the Poetry environment returned by `poetry env info --path`. Set the working directory to the project or its parent.
+Run `modever-mcp` to start the stdio server. For an external host, use the executable path printed by `command -v modever-mcp` after installing with pipx or activating the Poetry environment. Set the working directory to the project or its parent.
 
 ```json
 {
   "mcpServers": {
     "modever": {
-      "command": "/absolute/path/to/venv/bin/modever-mcp",
+      "command": "/absolute/path/to/modever-mcp",
       "cwd": "/absolute/path/to/gallery"
     }
   }
