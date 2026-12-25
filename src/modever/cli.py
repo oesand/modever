@@ -85,12 +85,14 @@ def run(command, title, **params):
     for key, value in result.items():
         if key == "manifest" or value == []:
             continue
-        out.print(
-            "  " + key.replace("_", " ").capitalize(), style="bold cyan", end="  "
-        )
-        out.print(
-            "\n    ".join(value) if isinstance(value, list) else str(value) or "—"
-        )
+        label = "  " + key.replace("_", " ").capitalize()
+        if isinstance(value, list):
+            out.print(label, style="bold cyan")
+            for item in value:
+                out.print("    " + item)
+        else:
+            out.print(label, style="bold cyan", end="  ")
+            out.print(str(value) or "—")
 
 
 @app.command()
