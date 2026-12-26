@@ -1,4 +1,4 @@
-name: Python tests
+name: Python tests 🛠️
 
 on:
   push:
@@ -19,9 +19,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install Poetry
+      - name: 📦 Install Poetry
         run: pipx install poetry==2.0.1 --python "$(which python)"
-      - name: Install dependencies
+      - name: 📦 Install dependencies
         run: poetry install --with dev --no-interaction
-      - name: Run tests
+      - name: ✨ Run tests
         run: poetry run pytest -q
