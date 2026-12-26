@@ -18,7 +18,7 @@ modever = "modever.cli:app"
 modever-mcp = "modever.server:main"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^8.3"
+pytest = "^9.2"
 ruff = "^0.12"
 
 [build-system]
