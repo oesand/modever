@@ -19,7 +19,7 @@ modever-mcp = "modever.server:main"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.2"
-ruff = "^0.12"
+ruff = "^0.17"
 
 [build-system]
 requires = ["poetry-core>=2.0"]
